@@ -1,4 +1,5 @@
 ---
+import Marquee from "./Marquee.astro";
 import { Button } from "./starwind/button";
 ---
 
@@ -30,6 +31,7 @@ import { Button } from "./starwind/button";
 					<path d="M5.45 3.55a.7.7 0 0 1 1.1-.57l6.1 4.45a.7.7 0 0 1 0 1.14l-6.1 4.45a.7.7 0 0 1-1.1-.57V3.55Z" fill="currentColor" />
 				</svg>
 			</Button>
+			<Marquee />
 		</div>
 	</div>
 </section>
@@ -75,7 +77,7 @@ import { Button } from "./starwind/button";
 						trigger: hero,
 						start: "top top",
 						end: "bottom top",
-						scrub: 0.8,
+						scrub: true,
 					},
 				})
 				.to(photo, { yPercent: 5, scale: 1.035, ease: "none" }, 0)
@@ -85,6 +87,14 @@ import { Button } from "./starwind/button";
 </script>
 
 <style>
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 25%;
+    pointer-events: none;
+    background: linear-gradient(transparent, var(--color-bicop-night));
+  }
 	@media (prefers-reduced-motion: no-preference) {
 		:global(html[data-hero-motion="enabled"]) .hero-photo,
 		:global(html[data-hero-motion="enabled"]) .hero-wordmark,
@@ -191,7 +201,7 @@ import { Button } from "./starwind/button";
 	.hero-lockup {
 		position: absolute;
 		z-index: 3;
-		bottom: clamp(20px, 2.4vw, 32px);
+		bottom: clamp(38px, 5vw, 74px);
 		left: 50%;
 		display: flex;
 		width: max-content;
@@ -328,7 +338,7 @@ import { Button } from "./starwind/button";
 		}
 
 		.hero-lockup {
-			bottom: 11%;
+			bottom: 7%;
 			gap: 17px;
 		}
 
@@ -357,7 +367,7 @@ import { Button } from "./starwind/button";
 
 	@media (max-width: 640px) and (max-height: 740px) {
 		.hero-lockup {
-			bottom: max(16%, calc(100% - 620px));
+			bottom: max(9%, calc(100% - 690px));
 		}
 	}
 
