@@ -1,145 +1,29 @@
 ---
-const repetitions = Array.from({ length: 4 });
-const danceStyles = ['Electrodance', 'Popping', 'Waacking', 'House', 'Hip hop', 'Litefeet', 'Krump'];
-const repeatedStyles = repetitions.flatMap(() => danceStyles);
+const styles = ['Electrodance', 'Popping', 'Waacking', 'House', 'Hip hop', 'Litefeet', 'Krump'];
 ---
 
-<div class="marquee">
-	<p class="sr-only">Estilos de baile: {danceStyles.join(', ')}.</p>
-	<div class="marquee-static" aria-hidden="true">
-		{danceStyles.map((style, index) => (
-			<span class="marquee-item">
-				{style}{index < danceStyles.length - 1 && <i>✳︎</i>}
-			</span>
-		))}
-	</div>
-	<div class="marquee-track" aria-hidden="true">
-		{
-			Array.from({ length: 2 }, () => (
-				<div class="marquee-group">
-					{repeatedStyles.map((style) => (
-						<span class="marquee-item">
-							{style}<i>✳︎</i>
-						</span>
-					))}
-				</div>
-			))
-		}
-	</div>
-</div>
-
-<script>
-	import { gsap } from 'gsap';
-	import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-	gsap.registerPlugin(ScrollTrigger);
-
-	const marquee = document.querySelector<HTMLElement>('.marquee');
-
-	if (marquee) {
-		gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-			gsap.fromTo(
-				marquee,
-				{ autoAlpha: 0, y: 18 },
-				{
-					autoAlpha: 1,
-					y: 0,
-					duration: 0.8,
-					ease: 'power3.out',
-					scrollTrigger: {
-						trigger: marquee,
-						start: 'top bottom',
-						once: true,
-					},
-				},
-			);
-		});
-	}
-</script>
+<ul class="dance-styles" aria-label="Estilos de baile">
+  {styles.map(style => <li>{style}</li>)}
+</ul>
 
 <style>
-	@media (prefers-reduced-motion: no-preference) {
-		:global(html[data-hero-motion="enabled"]) .marquee {
-			visibility: hidden;
-		}
-	}
+  .dance-styles {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .35rem 1rem;
+    width: 100%;
+    max-width: 36rem;
+    color: var(--color-bicop-chrome);
+    font-size: .66rem;
+    font-weight: 750;
+    letter-spacing: .095em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px var(--color-bicop-night);
+  }
 
-	.marquee {
-		overflow: hidden;
-		border-block: 1px solid color-mix(in srgb, var(--color-bicop-chrome) 22%, transparent);
-		background: color-mix(in srgb, var(--color-bicop-stage) 55%, var(--color-bicop-night));
-	}
-
-	.marquee-track,
-	.marquee-group {
-		display: flex;
-		width: max-content;
-	}
-
-	.marquee-track {
-		animation: marquee-scroll 48s linear infinite;
-	}
-
-	.marquee-static {
-		display: none;
-		flex-wrap: wrap;
-		justify-content: center;
-		color: var(--color-bicop-chrome);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.16em;
-		line-height: 1.8;
-		text-transform: uppercase;
-	}
-
-	.marquee-group {
-		flex: 0 0 auto;
-	}
-
-	.marquee-item {
-		display: inline-flex;
-		align-items: center;
-		padding-block: 19px;
-		color: var(--color-bicop-chrome);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.21em;
-		text-transform: uppercase;
-		white-space: nowrap;
-	}
-
-	.marquee-item i {
-		padding-inline: 30px;
-		color: var(--color-bicop-violet);
-		font-family: Arial, sans-serif;
-		font-size: 13px;
-		font-style: normal;
-	}
-
-	.marquee-static i {
-		padding-inline: 8px;
-		color: var(--color-bicop-violet);
-		font-style: normal;
-	}
-
-	@keyframes marquee-scroll {
-		to {
-			transform: translateX(-50%);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.marquee-track {
-			display: none;
-		}
-
-		.marquee-static {
-			display: flex;
-			padding: 14px 16px;
-		}
-
-		.marquee-static .marquee-item {
-			padding-block: 0;
-		}
-	}
+  @media (max-width: 640px) {
+    .dance-styles { max-width: 18rem; gap: .25rem .75rem; }
+  }
 </style>
