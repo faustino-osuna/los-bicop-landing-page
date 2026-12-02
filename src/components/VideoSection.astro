@@ -1,248 +1,222 @@
 ---
 import VideoPlayer from './VideoPlayer.astro';
-import YoutubeIcon from './Icons/YoutubeIcon.astro';
 import { video } from '../data/media.json';
 
 const backdrop = `${import.meta.env.BASE_URL}img/cinema.webp`;
 ---
-<section id="videoclip" aria-labelledby="cinema-title">
+<section id="videoclip" aria-labelledby="theater-title">
   <div class="auditorium">
-    <picture class="cinema-still">
+    <picture class="theater-still">
       <source media="(max-width: 700px)" srcset={`${import.meta.env.BASE_URL}img/cinema-mobile.webp`} />
       <img src={backdrop} alt="" loading="lazy" width="1280" height="800" />
     </picture>
-    <canvas class="cinema-scene" aria-hidden="true"></canvas>
-    <div class="projection">
-      <VideoPlayer videoId={video.youtubeId} title={video.playerTitle} />
-      <div class="cinema-caption">
-        <h2 id="cinema-title">{video.title}<span>.</span></h2>
-        <a href={`https://youtu.be/${video.youtubeId}`} target="_blank" rel="noreferrer">
-          Ver en YouTube <YoutubeIcon class="size-5" />
-        </a>
-      </div>
+    <canvas class="theater-scene" aria-hidden="true"></canvas>
+    <div class="proscenium">
+      <h2 id="theater-title">{video.title}</h2>
+      <VideoPlayer videoId={video.youtubeId} title={video.playerTitle} posterUrl={`${import.meta.env.BASE_URL}${video.posterImage}`} />
     </div>
   </div>
 </section>
 
 <script>
   import { gsap } from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-  gsap.registerPlugin(ScrollTrigger);
 
   const section = document.querySelector<HTMLElement>('#videoclip')!;
   const stage = section.querySelector<HTMLElement>('.auditorium')!;
   const canvas = section.querySelector('canvas')!;
-  const projection = section.querySelector<HTMLElement>('.projection')!;
-  let playing = false;
-  section.addEventListener('cinema-play', () => {
-    playing = true;
-    section.dispatchEvent(new Event('cinema-arrive'));
-  });
+  const proscenium = section.querySelector<HTMLElement>('.proscenium')!;
+  const player = section.querySelector<HTMLElement>('.player')!;
+  const playableOpening = .60;
+  const smooth = (value: number) => {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  };
 
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    let cancelled = false;
-    let cleanup = () => {};
-
-    const observer = new IntersectionObserver(async ([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-
-      try {
-        const { createCinema } = await import('../scripts/cinema');
-        if (cancelled || playing) return;
-        const css = getComputedStyle(stage);
-        const scene = createCinema(canvas, {
-          night: css.getPropertyValue('--color-bicop-night').trim(),
-          electric: css.getPropertyValue('--color-bicop-electric').trim(),
-          violet: css.getPropertyValue('--color-bicop-violet').trim(),
-        });
-
-        let mobile = false;
-        const camera = { progress: 0 };
-        let keyboardFocus = false;
-        let frame = 0;
-        let visible = true;
-
-        const draw = () => {
-          if (!visible || frame) return;
-          frame = requestAnimationFrame(() => {
-            frame = 0;
-            const width = scene.render(playing || keyboardFocus ? 1 : camera.progress, mobile);
-            projection.style.width = `${width}px`;
-          });
-        };
-
-        const resize = new ResizeObserver(() => {
-          const { clientWidth: width, clientHeight: height } = stage;
-          mobile = width <= 700;
-          scene.resize(width, height, Math.min(width * (mobile ? .92 : .79), height * 1.25, 1120));
-          draw();
-        });
-        const visibility = new IntersectionObserver(([entry]) => {
-          visible = entry.isIntersecting;
-          draw();
-        });
-
-        // Expanding the cinema can move a section the visitor already navigated to.
-        const music = document.getElementById('musica');
-        const previousTop = music?.getBoundingClientRect().top;
-        section.dataset.cinema = 'active';
-        if (music && previousTop !== undefined && previousTop < window.innerHeight * .4) {
-          const shift = music.getBoundingClientRect().top - previousTop;
-          if (shift > 0) window.scrollBy({ top: shift, behavior: 'instant' });
-        }
-        const travel = gsap.to(camera, {
-          progress: 1,
-          ease: 'none',
-          onUpdate: draw,
-          scrollTrigger: {
-            trigger: section,
-            start: 'top 34%',
-            end: 'bottom bottom',
-            scrub: .65,
-            onRefresh: draw,
-          },
-        });
-        const focus = (event: FocusEvent) => {
-          keyboardFocus = event.target instanceof Element && event.target.matches(':focus-visible');
-          draw();
-        };
-        const blur = (event: FocusEvent) => {
-          if (event.relatedTarget instanceof Node && projection.contains(event.relatedTarget)) return;
-          keyboardFocus = false;
-          draw();
-        };
-        const contextLost = (event: Event) => {
-          event.preventDefault();
-          cleanup();
-        };
-        cleanup = () => {
-          travel.scrollTrigger?.kill();
-          resize.disconnect();
-          visibility.disconnect();
-          cancelAnimationFrame(frame);
-          projection.removeEventListener('focusin', focus);
-          projection.removeEventListener('focusout', blur);
-          section.removeEventListener('cinema-arrive', draw);
-          canvas.removeEventListener('webglcontextlost', contextLost);
-          scene.dispose();
-          delete section.dataset.cinema;
-          projection.style.removeProperty('width');
-        };
-
-        resize.observe(stage);
-        visibility.observe(stage);
-        projection.addEventListener('focusin', focus);
-        projection.addEventListener('focusout', blur);
-        section.addEventListener('cinema-arrive', draw);
-        canvas.addEventListener('webglcontextlost', contextLost);
-      } catch (error) {
-        console.warn('La sala 3D no está disponible.', error);
+  const observer = new IntersectionObserver(async ([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    try {
+      const { createCinema } = await import('../scripts/cinema');
+      const css = getComputedStyle(stage);
+      const scene = createCinema(canvas, {
+        night: css.getPropertyValue('--color-bicop-night').trim(),
+        electric: css.getPropertyValue('--color-bicop-electric').trim(),
+        violet: css.getPropertyValue('--color-bicop-violet').trim(),
+      });
+      const media = gsap.matchMedia();
+      let move: ReturnType<typeof gsap.quickTo> | undefined;
+      let keyboardView = false;
+      let stopped = false;
+      const pose = { travel: 1, open: 1 };
+      const progress = { value: 0 };
+      function draw() {
+        if (stopped) return;
+        const rect = scene.render(pose.travel, pose.open);
+        proscenium.style.width = rect.width + 'px';
+        proscenium.style.left = rect.left + 'px';
+        proscenium.style.top = rect.top + 'px';
+        proscenium.style.setProperty('--play-opacity', String(smooth((pose.open - .36) / .30)));
+        section.toggleAttribute('data-ready', pose.open >= playableOpening);
       }
-    }, { rootMargin: '800px 0px' });
+      function sync() {
+        if (keyboardView) return;
+        pose.travel = smooth(progress.value);
+        pose.open = smooth((progress.value - .2) / .6);
+        proscenium.style.setProperty('--title-opacity', String(1 - smooth((progress.value - .08) / .62)));
+        draw();
 
-    observer.observe(section);
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-      cleanup();
-    };
-  });
+        if (pose.open === 0 && player.querySelector('iframe')) {
+          player.dispatchEvent(new Event('theater-reset'));
+        }
+      }
+      function resize() {
+        scene.resize(stage.clientWidth, stage.clientHeight);
+        draw();
+      }
+      function revealForKeyboard(target: Element | null) {
+        if (!move || pose.open >= playableOpening || !target?.matches('.play:focus-visible')) return;
+        keyboardView = true;
+        pose.travel = pose.open = 1;
+        proscenium.style.setProperty('--title-opacity', '0');
+        draw();
+      }
+      function showKeyboardView(event: FocusEvent) {
+        if (event.target instanceof Element) revealForKeyboard(event.target);
+      }
+      function leaveKeyboardView(event: FocusEvent) {
+        if (!keyboardView || section.contains(event.relatedTarget as Node)) return;
+        keyboardView = false;
+        if (move) sync();
+      }
+      function play() {
+        if (!keyboardView || !move) return;
+        // Keyboard activation enters at the open end of the same scroll range.
+        const end = scrollY + section.getBoundingClientRect().bottom - stage.clientHeight;
+        window.scrollTo({ top: Math.ceil(end), behavior: 'instant' });
+        move(1, 1).pause();
+        progress.value = 1;
+        keyboardView = false;
+        sync();
+      }
+      section.dataset.theater = '';
+      resize();
+      const ro = new ResizeObserver(resize);
+      ro.observe(stage);
+      section.addEventListener('focusin', showKeyboardView);
+      section.addEventListener('focusout', leaveKeyboardView);
+      section.addEventListener('theater-play', play);
+      media.add('(prefers-reduced-motion: no-preference)', () => {
+        if (player.querySelector('iframe')) return;
+        const before = section.getBoundingClientRect().bottom;
+        section.dataset.travel = '';
+        if (before <= 0) window.scrollBy({ top: section.getBoundingClientRect().bottom - before, behavior: 'instant' });
+        const position = () => {
+          const bounds = section.getBoundingClientRect();
+          return Math.max(0, Math.min(1, -bounds.top / (bounds.height - stage.clientHeight)));
+        };
+        progress.value = position();
+        sync();
+        const animate = gsap.quickTo(progress, 'value', { duration: .65, ease: 'power2.out', onUpdate: sync });
+        move = animate;
+        revealForKeyboard(document.activeElement);
+        let target = progress.value;
+        function followScroll() {
+          const next = position();
+          if (next === target) return;
+          target = next;
+          animate(next);
+        }
+        window.addEventListener('scroll', followScroll, { passive: true });
+        window.addEventListener('resize', followScroll);
+        return () => {
+          window.removeEventListener('scroll', followScroll);
+          window.removeEventListener('resize', followScroll);
+          animate.tween.kill();
+          delete section.dataset.travel;
+          move = undefined;
+          keyboardView = false;
+          pose.travel = pose.open = 1;
+          proscenium.style.removeProperty('--title-opacity');
+          draw();
+        };
+      });
+      canvas.addEventListener('webglcontextlost', () => {
+        stopped = true;
+        media.revert();
+        ro.disconnect();
+        section.removeEventListener('focusin', showKeyboardView);
+        section.removeEventListener('focusout', leaveKeyboardView);
+        section.removeEventListener('theater-play', play);
+        delete section.dataset.theater;
+        proscenium.removeAttribute('style');
+        scene.dispose();
+      }, { once: true });
+    } catch (error) {
+      console.warn('El teatro 3D no está disponible.', error);
+    }
+  }, { rootMargin: '800px 0px' });
+  observer.observe(section);
 </script>
 
 <style>
   #videoclip {
     background: var(--color-bicop-night);
   }
-
-  #videoclip[data-cinema] {
-    min-height: 204svh;
-  }
-
+  #videoclip[data-travel] { min-height: 215svh; }
   .auditorium {
     position: relative;
     display: grid;
     place-items: center;
-    min-height: 100svh;
+    height: 100svh;
     isolation: isolate;
     overflow: clip;
-    background: radial-gradient(ellipse at center, var(--color-bicop-stage), var(--color-bicop-night) 75%);
+    background: var(--color-bicop-night);
   }
-
-  [data-cinema] .auditorium {
-    position: sticky;
-    top: 0;
-  }
-
-  .cinema-still, .cinema-scene, .auditorium::after {
+  [data-travel] .auditorium { position: sticky; top: 0; }
+  .theater-still, .theater-scene, .auditorium::after {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     pointer-events: none;
   }
-
-  .cinema-still { opacity: .64; }
-
-  .cinema-still img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .cinema-scene, [data-cinema] .cinema-still {
-    visibility: hidden;
-  }
-
-  [data-cinema] .cinema-scene {
-    visibility: visible;
-  }
-
+  .theater-still img { width: 100%; height: 100%; object-fit: contain; }
+  .theater-scene { visibility: hidden; z-index: 2; }
+  [data-theater] .theater-scene { visibility: visible; }
+  [data-theater] .theater-still { visibility: hidden; }
   .auditorium::after {
     content: '';
-    background: linear-gradient(to bottom, var(--color-bicop-night), transparent 23% 84%, var(--color-bicop-night));
+    z-index: 3;
+    background: linear-gradient(to bottom, var(--color-bicop-night), transparent 21% 80%, var(--color-bicop-night));
   }
-
-  .projection {
-    position: relative;
-    z-index: 1;
-    width: min(92vw, 112svh, 1120px);
-  }
-
-  .cinema-caption {
-    position: absolute;
-    inset: calc(100% + .65rem) 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: .5rem 1rem;
-    flex-wrap: wrap;
-    color: var(--color-bicop-ice);
+  .proscenium { position: relative; width: min(66%, 105.6svh); }
+  #videoclip:not([data-theater]) .proscenium { transform: translateY(-1.78%); }
+  [data-theater] .proscenium { position: absolute; }
+  .proscenium :global(.play) { opacity: var(--play-opacity, 1); }
+  [data-theater]:not([data-ready]) .proscenium :global(.play) {
+    pointer-events: none;
   }
 
   h2 {
-    font-size: clamp(1.2rem, 3vw, 2.8rem);
+    position: absolute;
+    z-index: 4;
+    bottom: calc(100% + clamp(.55rem, 1.4vw, 1.15rem));
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: 92vw;
+    color: var(--color-bicop-ice);
+    opacity: var(--title-opacity, 1);
+    font-size: clamp(1.45rem, 3.3vw, 3rem);
     font-weight: 800;
-    letter-spacing: -.04em;
-    line-height: 1;
+    letter-spacing: -.035em;
+    line-height: 1.1;
+    text-align: center;
+    text-shadow: 0 3px 14px var(--color-bicop-night);
+    pointer-events: none;
   }
-
-  h2 span { color: var(--color-bicop-violet); }
-
-  .cinema-caption a {
-    display: inline-flex;
-    align-items: center;
-    gap: .45rem;
-    min-height: 44px;
-    font-size: .84rem;
-    text-decoration: underline;
-    text-underline-offset: .28em;
-  }
-
-  .cinema-caption a:focus-visible { outline: 2px solid var(--color-bicop-ice); }
 
   @media (max-width: 700px) {
-    #videoclip[data-cinema] { min-height: 170svh; }
+    .proscenium { width: min(84%, 38.82svh); }
   }
 </style>
