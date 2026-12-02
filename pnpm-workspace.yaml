@@ -1,0 +1,6 @@
+allowBuilds:
+  '@vgpu/adapter-node': false
+  protobufjs: false
+  webgpu: false
+minimumReleaseAgeExclude:
+  - img-auto-parallax@0.3.1

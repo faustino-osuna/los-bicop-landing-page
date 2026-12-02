@@ -6,41 +6,96 @@ interface Props {
   title: string;
   posterUrl?: string;
 }
+
 const { videoId, title, posterUrl = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` } = Astro.props;
 ---
-<div style={`--poster-fallback: url("${import.meta.env.BASE_URL}img/los-bicop.jpg")`} class="player" data-title={title} data-video={videoId}>
-  <a class="poster" href={`https://youtu.be/${videoId}`} aria-label={`Reproducir ${title}`}>
-    <img src={posterUrl} alt="" width="1280" height="720" loading="lazy" decoding="async" />
-    <span class="play"><PlayIcon /></span>
-  </a>
+<div class="player" data-title={title} data-video={videoId}>
+  <div class="screen">
+    <div class="screen-media">
+      <img src={posterUrl} alt="" width="1280" height="720" loading="lazy" decoding="async" />
+    </div>
+    <a class="play" href={`https://youtu.be/${videoId}`} aria-label={`Reproducir ${title}`}>
+      <PlayIcon />
+    </a>
+  </div>
 </div>
+
 <script>
   document.querySelectorAll<HTMLElement>('.player[data-video]').forEach(player => {
-    const image = player.querySelector('img');
+    const media = player.querySelector<HTMLElement>('.screen-media')!;
+    const control = player.querySelector<HTMLAnchorElement>('.play')!;
+    const image = media.querySelector('img');
     image?.decode().then(() => image.classList.add('ready')).catch(() => image.remove());
 
-    player.querySelector('a')?.addEventListener('click', event => {
+    let frame: HTMLIFrameElement | undefined;
+    player.addEventListener('theater-reset', () => {
+      frame?.remove();
+      frame = undefined;
+      control.hidden = false;
+    });
+
+    control.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      player.dispatchEvent(new Event('cinema-play', { bubbles: true }));
-      const frame = document.createElement('iframe');
-      frame.title = player.dataset.title!;
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      frame.allowFullscreen = true;
-      frame.src = `https://www.youtube-nocookie.com/embed/${player.dataset.video}?autoplay=1&playsinline=1`;
-      player.replaceChildren(frame);
-      frame.focus({ preventScroll: true });
+      if (frame) return;
+
+      player.dispatchEvent(new Event('theater-play', { bubbles: true }));
+      const embed = document.createElement('iframe');
+      embed.title = player.dataset.title!;
+      embed.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      embed.allowFullscreen = true;
+      embed.addEventListener('load', () => embed.classList.add('ready'), { once: true });
+      embed.src = `https://www.youtube-nocookie.com/embed/${player.dataset.video}?autoplay=1&playsinline=1`;
+      frame = embed;
+      media.append(embed);
+      embed.focus({ preventScroll: true });
+      control.hidden = true;
     });
   });
 </script>
+
 <style>
-  .player { aspect-ratio: 16/9; background: var(--color-bicop-night); box-shadow: 0 8px 32px #000a; }
-  .poster, .player :global(iframe) { display: grid; position: relative; width: 100%; height: 100%; place-items: center; }
-  .poster { background: linear-gradient(#08091844,#08091877), var(--poster-fallback) center 39% / cover; }
-  .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
-  .poster img.ready { opacity: 1; }
-  .play { position: relative; display: grid; place-items: center; width: clamp(58px,7vw,88px); aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--color-bicop-night) 82%, transparent); color: white; border: 2px solid currentColor; }
-  .play :global(svg) { width: 44%; height: 44%; }
-  .poster:hover .play, .poster:focus-visible .play { background: var(--color-bicop-electric); }
-  .poster:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+  .screen {
+    position: relative;
+    aspect-ratio: 16/9;
+    background: var(--color-bicop-night);
+  }
+
+  .screen-media, .screen-media :global(iframe), img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  img { object-fit: cover; }
+  img, .screen-media :global(iframe) { opacity: 0; }
+  img.ready, .screen-media :global(iframe.ready) { opacity: 1; }
+  .screen-media :global(iframe:not(.ready)) { pointer-events: none; }
+
+  .play {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: 48px;
+    height: 48px;
+    border: 1px solid color-mix(in srgb, var(--color-bicop-ice) 45%, transparent);
+    border-radius: 50%;
+    background: rgb(8 9 16 / 68%);
+    color: var(--color-bicop-ice);
+  }
+
+  .play[hidden] { display: none; }
+  .play :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .play:hover { background: rgb(8 9 16 / 90%); }
+  .play:focus-visible { outline: 2px solid var(--color-bicop-ice); outline-offset: 3px; }
+
+  @media (min-width: 768px) {
+    .play { width: 58px; height: 58px; }
+    .play :global(svg) { width: 1.3rem; height: 1.3rem; }
+  }
 </style>
